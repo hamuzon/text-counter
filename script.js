@@ -30,6 +30,7 @@ const optIgnoreAlpha       = document.getElementById('optIgnoreAlpha');
 const optIgnoreCustom      = document.getElementById('optIgnoreCustom');
 
 const STORAGE_KEY = 'textCounterCustomize';
+const TEXT_STORAGE_KEY = 'textCounterText';
 
 /* ===== Customize: Save / Load ===== */
 function saveCustomize() {
@@ -59,6 +60,26 @@ function loadCustomize() {
     if (state.number      != null) optIgnoreNumber.checked      = state.number;
     if (state.alpha       != null) optIgnoreAlpha.checked       = state.alpha;
     if (state.custom      != null) optIgnoreCustom.value        = state.custom;
+  } catch (e) { /* ignore */ }
+}
+
+/* ===== Text: Save / Load (reload 後も入力値を保持) ===== */
+function saveText() {
+  try {
+    localStorage.setItem(TEXT_STORAGE_KEY, textInput.value);
+  } catch (e) { /* ignore */ }
+}
+
+function loadText() {
+  try {
+    const saved = localStorage.getItem(TEXT_STORAGE_KEY);
+    if (saved != null) textInput.value = saved;
+  } catch (e) { /* ignore */ }
+}
+
+function clearSavedText() {
+  try {
+    localStorage.removeItem(TEXT_STORAGE_KEY);
   } catch (e) { /* ignore */ }
 }
 
@@ -214,11 +235,21 @@ document.querySelectorAll('.stat-card').forEach(card => {
 });
 
 /* ===== Textarea Events ===== */
-textInput.addEventListener('input', countAll);
+let saveTextTimer = null;
+textInput.addEventListener('input', () => {
+  countAll();
+  if (saveTextTimer) clearTimeout(saveTextTimer);
+  saveTextTimer = setTimeout(saveText, 200);
+});
+
+/* 再読み込み・タブ移動の直前に確実に保存 */
+window.addEventListener('pagehide', saveText);
+window.addEventListener('beforeunload', saveText);
 
 /* ===== Button Actions ===== */
 clearBtn.addEventListener('click', () => {
   textInput.value = '';
+  clearSavedText();
   countAll();
   showToast('テキストをクリアしました');
 });
@@ -232,6 +263,7 @@ pasteBtn.addEventListener('click', async () => {
     }
     textInput.value += clipboardText;
     countAll();
+    saveText();
     showToast('クリップボードから貼り付けました');
   } catch (e) {
     showToast('貼り付けに失敗しました');
@@ -280,5 +312,6 @@ function updateFooterAuthor() {
 
 /* ===== Init ===== */
 loadCustomize();
+loadText();
 countAll();
 updateFooterAuthor();
